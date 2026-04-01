@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<script>
+var empOptions = {
+    {% for emp in employees %}
+        "{{ emp.id }}": "{{ emp.full_name }}",
+    {% endfor %}
+};
+
+var statusOptions = {
+    "pending": "Pending",
+    "completed": "Completed"
+};
+</script>
+
+<div class="card">
+    <h3>Task Management</h3>
+
+    <button onclick="addRow()">+ Add Task</button>
+    <button onclick="saveData()">Save</button>
+
+    <div id="task-table"></div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script>
+
+var table = new Tabulator("#task-table", {
+    height: "500px",
+    layout: "fitColumns",
+    ajaxURL: "/tasks/task-data/",
+
+    columns: [
+        {title: "Task", field: "title", editor: "input"},
+
+        {
+            title: "Employee",
+            field: "employee",
+            editor: "select",
+            editorParams: {values: empOptions},
+            formatter: cell => empOptions[cell.getValue()] || ""
+        },
+
+        {title: "Start", field: "start_date", editor: "input"},
+        {title: "Deadline", field: "deadline", editor: "input"},
+
+        {
+            title: "Status",
+            field: "status",
+            editor: "select",
+            editorParams: {values: statusOptions},
+            formatter: cell => statusOptions[cell.getValue()]
+        },
+
+        {title: "Score", field: "score", editor: "number"},
+
+        {
+            title: "Delete",
+            formatter: () => "❌",
+            cellClick: function(e, cell){
+                let data = cell.getRow().getData();
+
+                fetch("/tasks/delete-task/", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({id: data.id})
+                }).then(() => cell.getRow().delete());
+            }
+        }
+    ],
+
+    cellEdited:function(cell){
+        fetch("/tasks/update-task/", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(cell.getRow().getData())
+        });
+    }
+});
+
+function addRow(){
+    table.addRow({});
+}
+
+function saveData(){
+    fetch("/tasks/save-task/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(table.getData())
+    }).then(() => table.replaceData());
+}
+
+</script>
+
+{% endblock %}

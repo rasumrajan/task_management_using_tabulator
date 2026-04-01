@@ -1,2 +1,111 @@
-<link href="https://unpkg.com/tabulator-tables@5.5.0/dist/css/tabulator.min.css" rel="stylesheet">
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Task CRM</title>
+
+    <!-- Tabulator -->
+    <link href="https://unpkg.com/tabulator-tables@5.5.0/dist/css/tabulator.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: #f4f6f9;
+        }
+
+        .sidebar {
+            width: 220px;
+            height: 100vh;
+            background: #2c3e50;
+            color: white;
+            position: fixed;
+            padding: 20px;
+        }
+
+        .sidebar h2 {
+            margin-bottom: 30px;
+        }
+
+        .sidebar a {
+            display: block;
+            color: white;
+            text-decoration: none;
+            margin: 10px 0;
+        }
+
+        .main {
+            margin-left: 240px;
+            padding: 20px;
+        }
+
+        .topbar {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .btn {
+            padding: 8px 14px;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-add { background: #27ae60; color: white; }
+        .btn-save { background: #2980b9; color: white; }
+
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>CRM</h2>
+    <a href="#">Dashboard</a>
+    <a href="/accounts/departments/">Department</a>
+    <a href="/accounts/employee-table/">Employees</a>
+    <a href="#">Tasks</a>
+    <a href="/accounts/performance/">Performance</a>
+    
+</div>
+
+<div class="main">
+
+    <div class="topbar">
+        <b>Admin Dashboard</b>
+    </div>
+
+    {% block content %}
+    
+    <div class="card">
+    <h3>Create Employee</h3>
+
+    <button class="btn btn-add" onclick="addRow()">➕ Add Row</button>
+    <button class="btn btn-save" onclick="saveData()">💾 Save</button>
+
+    <div id="create-table" style="margin-top:15px;"></div>
+</div>
+
+<div class="card">
+    <h3>Employee List</h3>
+    <div id="list-table"></div>
+</div>
+    
+    {% endblock %}
+
+</div>
+
 <script src="https://unpkg.com/tabulator-tables@5.5.0/dist/js/tabulator.min.js"></script>
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

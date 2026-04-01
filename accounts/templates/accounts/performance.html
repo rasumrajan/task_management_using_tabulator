@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+</style>
+
+<div class="card">
+    <h3>Employee Performance Dashboard</h3>
+    <div id="performance-table"></div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script>
+
+var table = new Tabulator("#performance-table", {
+    height: "500px",
+    layout: "fitColumns",
+    ajaxURL: "/accounts/performance-data/",
+
+    columns: [
+        {title: "Employee Name", field: "name"},
+
+        {title: "Total Tasks", field: "total"},
+        {title: "On Time", field: "on_time"},
+        {title: "Delayed", field: "delayed"},
+        {title: "Pending", field: "pending"},
+
+        {
+            title: "Score %",
+            field: "score",
+            formatter: function(cell){
+                return cell.getValue() + "%";
+            }
+        }
+    ],
+});
+
+</script>
+
+{% endblock %}

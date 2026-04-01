@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<script>
+var deptOptions = {
+    {% for dept in departments %}
+        "{{ dept.id }}": "{{ dept.name }}",
+    {% endfor %}
+};
+</script>
+
+<style>
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+}
+.btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+}
+.btn-add { background: #22c55e; color: white; }
+.btn-save { background: #3b82f6; color: white; }
+</style>
+
+<div class="card">
+    <h3>Create Employee</h3>
+
+    <button class="btn btn-add" onclick="addRow()">+ Add</button>
+    <button class="btn btn-save" onclick="saveData()">Save</button>
+
+    <div id="create-table"></div>
+</div>
+
+<div class="card">
+    <h3>Employee List</h3>
+    <div id="list-table"></div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script>
+
+// ================= CREATE TABLE =================
+var createTable = new Tabulator("#create-table", {
+    height: "200px",
+    layout: "fitColumns",
+
+    columns: [
+        {title: "Username", field: "username", editor: "input"},
+        {title: "Email", field: "email", editor: "input"},
+        {title: "Password", field: "password", editor: "input"},
+        {title: "Emp ID", field: "emp_id", editor: "input"},
+        {title: "Full Name", field: "full_name", editor: "input"},
+
+        {
+            title: "Department",
+            field: "department",
+            editor: "select",
+            editorParams: {
+                values: deptOptions
+            },
+
+            // ✅ FIX: SHOW NAME
+            formatter: function(cell){
+                let value = cell.getValue();
+                return deptOptions[value] || "";
+            }
+        }
+    ],
+
+    cellClick: (e, cell) => cell.edit()
+});
+
+createTable.addRow({});
+
+// ADD
+function addRow(){
+    createTable.addRow({});
+}
+
+// ================= SAVE =================
+function saveData(){
+
+    createTable.getRows().forEach(row => {
+        row.getCells().forEach(cell => {
+            cell.getElement().blur();
+        });
+    });
+
+    let data = createTable.getData();
+
+    let filtered = data.filter(row =>
+        row.username && row.password && row.department
+    );
+
+    console.log("SEND:", filtered);
+
+    if(filtered.length === 0){
+        alert("Fill all required fields including department");
+        return;
+    }
+
+    fetch("/accounts/save-employee/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify(filtered)
+    })
+    .then(res => res.json())
+    .then(res => {
+
+        console.log("RES:", res);
+
+        if(res.status === "saved"){
+            alert("Saved");
+
+            createTable.clearData();
+            createTable.addRow({});
+            listTable.replaceData();
+        } else {
+            alert(res.error);
+        }
+
+    });
+}
+
+
+// ================= LIST TABLE =================
+var listTable = new Tabulator("#list-table", {
+    height: "260px",
+    layout: "fitColumns",
+    ajaxURL: "/accounts/employee-data/",
+
+    columns: [
+        {title: "Emp ID", field: "emp_id"},
+        {title: "Full Name", field: "full_name", editor: "input"},
+        {title: "Email", field: "email", editor: "input"},
+
+        {
+            title: "Department",
+            field: "department",
+
+            editor: "select",
+            editorParams: {
+                values: deptOptions
+            },
+
+            // ✅ BEST FORMATTER (FROM BACKEND)
+            formatter: function(cell){
+                let data = cell.getRow().getData();
+                return data.department_name || "";
+            }
+        },
+
+        {
+            title: "Delete",
+            formatter: () => "<button style='background:red;color:white;border:none;padding:5px;'>Delete</button>",
+            cellClick: function(e, cell){
+                let data = cell.getRow().getData();
+
+                if(confirm("Delete?")){
+                    fetch("/accounts/delete-employee/", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCookie("csrftoken")
+                        },
+                        body: JSON.stringify({id: data.id})
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        if(res.status === "deleted"){
+                            cell.getRow().delete();
+                        }
+                    });
+                }
+            }
+        }
+    ],
+
+    cellEdited:function(cell){
+        let data = cell.getRow().getData();
+
+        fetch("/accounts/update-employee/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCookie("csrftoken")
+            },
+            body: JSON.stringify(data)
+        });
+    }
+});
+
+
+// ================= CSRF =================
+function getCookie(name) {
+    let cookieValue = null;
+    document.cookie.split(';').forEach(c => {
+        if (c.trim().startsWith(name + '=')) {
+            cookieValue = decodeURIComponent(c.trim().substring(name.length + 1));
+        }
+    });
+    return cookieValue;
+}
+
+</script>
+
+{% endblock %}

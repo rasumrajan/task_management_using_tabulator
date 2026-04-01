@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+}
+
+.btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-add { background: #22c55e; color: white; }
+.btn-save { background: #3b82f6; color: white; }
+
+.tabulator {
+    border: 1px solid #e5e7eb !important;
+}
+</style>
+
+<div class="card">
+    <h3>Manage Departments</h3>
+
+    <button class="btn btn-add" onclick="addRow()">+ Add</button>
+    <button class="btn btn-save" onclick="saveData()">Save</button>
+
+    <div id="dept-table"></div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+
+<script>
+
+// CREATE TABLE (Add Department)
+var deptTable = new Tabulator("#dept-table", {
+    height: "300px",
+    layout: "fitColumns",
+    ajaxURL: "/accounts/department-data/",
+
+    columns: [
+        {title: "Department Name", field: "name", editor: "input"},
+
+        {
+            title: "Delete",
+            formatter: () => "<button style='background:red;color:white;'>Delete</button>",
+            cellClick: function(e, cell){
+                let data = cell.getRow().getData();
+
+                if(confirm("Delete department?")){
+                    fetch("/accounts/delete-department/", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCookie("csrftoken")
+                        },
+                        body: JSON.stringify({id: data.id})
+                    })
+                    .then(res => res.json())
+                    .then(response => {
+                        if(response.status === "deleted"){
+                            cell.getRow().delete();
+                        }
+                    });
+                }
+            }
+        }
+    ],
+
+    // AUTO UPDATE
+    cellEdited:function(cell){
+        let data = cell.getRow().getData();
+
+        if(data.id){
+            fetch("/accounts/update-department/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCookie("csrftoken")
+                },
+                body: JSON.stringify(data)
+            });
+        }
+    }
+});
+
+
+// ADD ROW
+function addRow(){
+    deptTable.addRow({});
+}
+
+
+// SAVE NEW
+function saveData(){
+    fetch("/accounts/save-department/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify(deptTable.getData())
+    })
+    .then(res => res.json())
+    .then(() => {
+        alert("Saved");
+        deptTable.replaceData();
+    });
+}
+
+
+// CSRF
+function getCookie(name) {
+    let cookieValue = null;
+    document.cookie.split(';').forEach(c => {
+        if (c.trim().startsWith(name + '=')) {
+            cookieValue = decodeURIComponent(c.trim().substring(name.length + 1));
+        }
+    });
+    return cookieValue;
+}
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,17 @@
+<script>
+
+var table = new Tabulator("#employee-table", {
+    height: "400px",
+    layout: "fitColumns",
+
+    ajaxURL: "/accounts/employee-data/",
+
+    columns: [
+        {title: "Emp ID", field: "emp_id"},
+        {title: "Full Name", field: "full_name"},
+        {title: "Email", field: "email"},
+        {title: "Department", field: "department"},
+    ],
+});
+
+</script>
