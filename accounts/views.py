@@ -1,9 +1,11 @@
 from django.shortcuts import render
 from django.contrib.auth.models import User
+from django.contrib.auth import authenticate, login, logout
+from tasks.models import Task
 from .models import Employee, Department
 from django.http import JsonResponse
 import json
-
+from django.shortcuts import render, redirect
 
 # ================= PAGE =================
 
@@ -198,18 +200,40 @@ def employee_data(request):
 #======Employee Performance Dashboard=========
 
 def employee_performance(request):
-    employees = Employee.objects.select_related("user", "department")
+    employees = Employee.objects.all()
 
     data = []
 
     for emp in employees:
+
+        tasks = Task.objects.filter(employee=emp)
+
+        total = tasks.count()
+        completed = tasks.filter(status="completed").count()
+        pending = tasks.filter(status="pending").count()
+
+        on_time = 0
+        delayed = 0
+
+        for t in tasks.filter(status="completed"):
+            if t.completed_date and t.deadline:
+                if t.completed_date <= t.deadline:
+                    on_time += 1
+                else:
+                    delayed += 1
+
+        score = 0
+        if total > 0:
+            score = round((on_time / total) * 100)
+
         data.append({
             "name": emp.full_name,
-            "total": 0,
-            "on_time": 0,
-            "delayed": 0,
-            "pending": 0,
-            "score": 0,
+            "total": total,
+            "completed": completed,
+            "pending": pending,
+            "on_time": on_time,
+            "delayed": delayed,
+            "score": score,
         })
 
     return JsonResponse(data, safe=False)
@@ -217,3 +241,31 @@ def employee_performance(request):
 
 def performance_page(request):
     return render(request, "accounts/performance.html")
+
+#============Employee Login==========
+
+def employee_login(request):
+
+    if request.method == "POST":
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+
+        user = authenticate(request, username=username, password=password)
+
+        if user:
+            login(request, user)
+
+            next_url = request.GET.get("next")
+            if next_url:
+                return redirect(next_url)
+
+            return redirect("employee_dashboard")
+
+        return render(request, "accounts/login.html", {"error": "Invalid credentials"})
+
+    return render(request, "accounts/login.html")
+
+#------------Emp Logout-----------
+def employee_logout(request):
+    logout(request)
+    return redirect("login")

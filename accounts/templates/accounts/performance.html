@@ -28,23 +28,26 @@ var table = new Tabulator("#performance-table", {
     ajaxURL: "/accounts/performance-data/",
 
     columns: [
-        {title: "Employee Name", field: "name"},
+        {title: "Employee", field: "name"},
 
-        {title: "Total Tasks", field: "total"},
+        {title: "Total", field: "total"},
+        {title: "Completed", field: "completed"},
+        {title: "Pending", field: "pending"},
+
         {title: "On Time", field: "on_time"},
         {title: "Delayed", field: "delayed"},
-        {title: "Pending", field: "pending"},
 
         {
             title: "Score %",
             field: "score",
             formatter: function(cell){
-                return cell.getValue() + "%";
+                let value = cell.getValue();
+                let color = value >= 80 ? "green" : value >= 50 ? "orange" : "red";
+                return `<b style="color:${color}">${value}%</b>`;
             }
         }
-    ],
+    ]
 });
-
 </script>
 
 {% endblock %}

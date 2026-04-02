@@ -1,5 +1,7 @@
 from django.urls import path
 
+from dashboard.views import employee_dashboard
+
 urlpatterns = [
-    # empty for now (but must exist)
+    path("", employee_dashboard, name="employee_dashboard"),
 ]

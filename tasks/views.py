@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta
 from django.shortcuts import render
 from django.http import JsonResponse
 import json
-from .models import Task
+from .models import Task, TaskAssignment
 from accounts.models import Employee
+from django.utils import timezone
+from django.contrib.auth.decorators import login_required
 
 
 def task_page(request):
@@ -11,19 +14,43 @@ def task_page(request):
 
 
 def task_data(request):
-    tasks = Task.objects.select_related("employee")
+
+    assignments = TaskAssignment.objects.select_related("task", "employee")
 
     data = []
-    for t in tasks:
+
+    for t in assignments:
+
+        #  Expected Duration → hours
+        if t.task.expected_duration:
+            total_seconds = t.task.expected_duration.total_seconds()
+            expected_hours = round(total_seconds / 3600, 2)
+        else:
+            expected_hours = 0
+
         data.append({
             "id": t.id,
-            "title": t.title,
+
+            # TASK
+            "title": t.task.title,
+            "description": t.task.description,
+
+            # EMPLOYEE
             "employee": t.employee.id,
-            "employee_name": t.employee.full_name,
-            "start_date": str(t.start_date),
-            "deadline": str(t.deadline),
+            "emp_id": t.employee.emp_id,
+
+            # DATES (CLEAN FORMAT)
+            "assigned_date": t.assigned_date.strftime("%d-%m-%Y %H:%M"),
+            "start_time": t.start_time.strftime("%d-%m-%Y %H:%M") if t.start_time else "",
+            "deadline": t.deadline.strftime("%d-%m-%Y %H:%M") if t.deadline else "",
+            "completed_time": t.completed_time.strftime("%d-%m-%Y %H:%M") if t.completed_time else "",
+
+            # STATUS
             "status": t.status,
-            "score": t.score,
+
+            # TIME
+            "expected_duration": expected_hours,
+            "actual_hours": t.actual_hours or 0,
         })
 
     return JsonResponse(data, safe=False)
@@ -31,21 +58,50 @@ def task_data(request):
 
 def save_task(request):
     if request.method == "POST":
+
         data = json.loads(request.body)
 
+        print("RECEIVED:", data)  # debug
+
         for row in data:
-            if row.get("title") and row.get("employee"):
 
-                emp = Employee.objects.filter(id=int(row["employee"])).first()
+            if not row.get("title") or not row.get("employee"):
+                continue
 
-                Task.objects.create(
-                    title=row["title"],
-                    employee=emp,
-                    start_date=row.get("start_date"),
-                    deadline=row.get("deadline"),
-                    status=row.get("status", "pending"),
-                    score=row.get("score", 0)
-                )
+            #  CREATE / GET TASK
+            task, created = Task.objects.get_or_create(
+                title=row["title"],
+                defaults={
+                    "description": row.get("description", ""),
+                    "expected_duration": timedelta(
+                        hours=float(row.get("expected_hours", 0))
+                    )
+                }
+            )
+
+            #  EMPLOYEE
+            try:
+                emp = Employee.objects.get(id=int(row["employee"]))
+            except:
+                return JsonResponse({"error": "Invalid employee"})
+
+            #  DEADLINE
+            deadline = None
+            if row.get("deadline"):
+                try:
+                    deadline = datetime.fromisoformat(
+                        row["deadline"].replace("T", " ")
+                    )
+                except:
+                    return JsonResponse({"error": "Invalid deadline format"})
+
+            #  CREATE ASSIGNMENT
+            TaskAssignment.objects.create(
+                task=task,
+                employee=emp,
+                deadline=deadline,
+                status=row.get("status", "pending")
+            )
 
         return JsonResponse({"status": "saved"})
 
@@ -56,19 +112,41 @@ def update_task(request):
 
         t = Task.objects.get(id=data["id"])
 
+        #  BASIC FIELDS
         t.title = data.get("title")
-        t.start_date = data.get("start_date")
-        t.deadline = data.get("deadline")
+        t.description = data.get("description")
         t.status = data.get("status")
-        t.score = data.get("score")
 
+        #  DEADLINE FIX (IMPORTANT)
+        if data.get("deadline"):
+            try:
+                t.deadline = datetime.fromisoformat(data["deadline"])
+            except:
+                pass
+
+        #  EXPECTED HOURS
+        t.expected_hours = data.get("expected_hours") or 0
+
+        #  EMPLOYEE
         if data.get("employee"):
             t.employee = Employee.objects.get(id=int(data["employee"]))
+
+        #  START TIME
+        if t.status == "in_progress" and not t.start_time:
+            t.start_time = datetime.now()
+
+        #  COMPLETED TIME + ACTUAL HOURS
+        if t.status == "completed":
+            if not t.completed_time:
+                t.completed_time = datetime.now()
+
+            if t.start_time:
+                duration = t.completed_time - t.start_time
+                t.actual_hours = round(duration.total_seconds() / 3600, 2)
 
         t.save()
 
         return JsonResponse({"status": "updated"})
-
 
 def delete_task(request):
     if request.method == "POST":
@@ -78,5 +156,27 @@ def delete_task(request):
 
         return JsonResponse({"status": "deleted"})
 
+@login_required
+def update_task_status(request):
+
+    data = json.loads(request.body)
+
+    task = TaskAssignment.objects.get(id=data["id"])
+
+    task.status = data["status"]
+
+    if task.status == "in_progress" and not task.start_time:
+        task.start_time = timezone.now()
+
+    if task.status == "completed":
+        task.completed_time = timezone.now()
+
+        if task.start_time:
+            diff = task.completed_time - task.start_time
+            task.actual_hours = round(diff.total_seconds() / 3600, 2)
+
+    task.save()
+
+    return JsonResponse({"status": "updated"})
 
 

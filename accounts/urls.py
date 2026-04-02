@@ -18,4 +18,7 @@ urlpatterns = [
     #-------Employee Performance------
     path("performance/", views.performance_page),
     path("performance-data/", views.employee_performance),
+    #----------Login-------------------
+    path("login/", views.employee_login, name="login"),
+    path("logout/", views.employee_logout, name="logout"),
 ]

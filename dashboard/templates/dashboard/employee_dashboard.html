@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Employee Dashboard</title>
+</head>
+<body>
+
+<h2>Welcome {{ employee.full_name }}</h2>
+<form action="/accounts/logout/" method="post">
+    {% csrf_token %}
+    <button type="submit">Logout</button>
+</form>
+<h3>My Tasks</h3>
+
+<table border="1" width="100%" cellpadding="10">
+    <tr>
+        <th>Task</th>
+        <th>Description</th>
+        <th>Status</th>
+        <th>Deadline</th>
+        <th>Actual Hours</th>
+    </tr>
+
+    {% for t in tasks %}
+    <tr>
+        <td>{{ t.task.title }}</td>
+        <td>{{ t.task.description }}</td>
+
+        <td>
+            <select onchange="updateStatus({{ t.id }}, this.value)">
+                <option value="pending" {% if t.status == "pending" %}selected{% endif %}>Pending</option>
+                <option value="in_progress" {% if t.status == "in_progress" %}selected{% endif %}>In Progress</option>
+                <option value="completed" {% if t.status == "completed" %}selected{% endif %}>Completed</option>
+            </select>
+        </td>
+
+        <td>{{ t.deadline }}</td>
+
+        <td>
+            {% if t.actual_hours %}
+                {{ t.actual_hours }} hrs
+            {% else %}
+                -
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+
+
+<script>
+function updateStatus(id, status){
+    fetch("/tasks/update-task-status/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({id, status})
+    }).then(() => {
+        location.reload(); // simple refresh
+    });
+}
+
+
+// CSRF
+function getCookie(name) {
+    let cookieValue = null;
+    let cookies = document.cookie.split(";");
+    for (let c of cookies) {
+        c = c.trim();
+        if (c.startsWith(name + "=")) {
+            cookieValue = decodeURIComponent(c.substring(name.length + 1));
+        }
+    }
+    return cookieValue;
+}
+</script>
+
+</body>
+</html>

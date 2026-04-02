@@ -2,21 +2,8 @@
 
 {% block content %}
 
-<script>
-var empOptions = {
-    {% for emp in employees %}
-        "{{ emp.id }}": "{{ emp.full_name }}",
-    {% endfor %}
-};
-
-var statusOptions = {
-    "pending": "Pending",
-    "completed": "Completed"
-};
-</script>
-
 <div class="card">
-    <h3>Task Management</h3>
+    <h3>Task Management (Excel View)</h3>
 
     <button onclick="addRow()">+ Add Task</button>
     <button onclick="saveData()">Save</button>
@@ -26,73 +13,189 @@ var statusOptions = {
 
 {% endblock %}
 
+
 {% block extra_js %}
 
 <script>
 
+// Employee dropdown
+var empOptions = {
+    {% for emp in employees %}
+        "{{ emp.id }}": "{{ emp.full_name }}",
+    {% endfor %}
+};
+
+var empIdMap = {
+    {% for emp in employees %}
+        "{{ emp.id }}": "{{ emp.emp_id }}",
+    {% endfor %}
+};
+
+var statusOptions = {
+    "pending": "Pending",
+    "in_progress": "In Progress",
+    "completed": "Completed"
+};
+
+
+// ✅ FIXED FUNCTION (IMPORTANT)
+function dateTimeEditor(cell, onRendered, success, cancel){
+    var input = document.createElement("input");
+    input.type = "datetime-local";
+    input.style.width = "100%";
+
+    input.value = cell.getValue() || "";
+
+    onRendered(() => input.focus());
+
+    input.addEventListener("change", () => success(input.value));
+
+    return input;
+}
+
+
+// TABLE
 var table = new Tabulator("#task-table", {
     height: "500px",
-    layout: "fitColumns",
+    layout: "fitDataStretch",
     ajaxURL: "/tasks/task-data/",
 
     columns: [
-        {title: "Task", field: "title", editor: "input"},
+
+        {title: "Emp ID", field: "emp_id"},
 
         {
             title: "Employee",
             field: "employee",
             editor: "select",
             editorParams: {values: empOptions},
-            formatter: cell => empOptions[cell.getValue()] || ""
+            formatter: cell => empOptions[cell.getValue()] || "",
+
+            cellEdited: function(cell){
+                let row = cell.getRow();
+                let data = row.getData();
+                data.emp_id = empIdMap[data.employee] || "";
+                row.update(data);
+            }
         },
 
-        {title: "Start", field: "start_date", editor: "input"},
-        {title: "Deadline", field: "deadline", editor: "input"},
+        {title: "Task Title", field: "title", editor: "input"},
+
+        {title: "Description", field: "description", editor: "textarea"},
+
+        {
+            title: "Expected (hrs)",
+            field: "expected_duration",
+            editor: "number"
+        },
 
         {
             title: "Status",
             field: "status",
             editor: "select",
-            editorParams: {values: statusOptions},
-            formatter: cell => statusOptions[cell.getValue()]
+            editorParams: {values: statusOptions}
         },
 
-        {title: "Score", field: "score", editor: "number"},
+        {title: "Assigned", field: "assigned_date"},
+        {title: "Start Time", field: "start_time"},
+
+        {
+            title: "Deadline",
+            field: "deadline",
+            editor: dateTimeEditor
+        },
+
+        {title: "Completed Time", field: "completed_time"},
+
+        {title: "Actual (hrs)", field: "actual_hours"},
 
         {
             title: "Delete",
-            formatter: () => "❌",
+            formatter: () => "<button>Delete</button>",
             cellClick: function(e, cell){
                 let data = cell.getRow().getData();
 
                 fetch("/tasks/delete-task/", {
                     method: "POST",
-                    headers: {"Content-Type": "application/json"},
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookie("csrftoken")
+                    },
                     body: JSON.stringify({id: data.id})
-                }).then(() => cell.getRow().delete());
+                }).then(() => {
+                    cell.getRow().delete();
+                });
             }
         }
     ],
 
+    // AUTO SAVE
     cellEdited:function(cell){
+
+        let data = cell.getRow().getData();
+
+        if(!data.title || !data.employee) return;
+
         fetch("/tasks/update-task/", {
             method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify(cell.getRow().getData())
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCookie("csrftoken")
+            },
+            body: JSON.stringify(data)
         });
     }
 });
 
+
+// ADD ROW
 function addRow(){
-    table.addRow({});
+    table.addRow({
+        status: "pending",
+        expected_duration: 1
+    });
 }
 
+
+// SAVE NEW ROWS
 function saveData(){
+
+    let data = table.getData();
+
+    let newRows = data.filter(row => !row.id && row.title && row.employee);
+
+    if(newRows.length === 0){
+        alert("No new tasks");
+        return;
+    }
+
     fetch("/tasks/save-task/", {
         method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(table.getData())
-    }).then(() => table.replaceData());
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify(newRows)
+    })
+    .then(res => res.json())
+    .then(() => {
+        alert("Saved");
+        table.replaceData();
+    });
+}
+
+
+// CSRF
+function getCookie(name) {
+    let cookieValue = null;
+    let cookies = document.cookie.split(";");
+    for (let i = 0; i < cookies.length; i++) {
+        let cookie = cookies[i].trim();
+        if (cookie.startsWith(name + "=")) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        }
+    }
+    return cookieValue;
 }
 
 </script>
